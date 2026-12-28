@@ -162,9 +162,9 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
         <div class="box"><div class="k-lbl">Sisa Energi</div><div id="k-ah" class="k-val">-</div><div id="k-kwh" class="k-sub">-</div></div>
         <div class="box"><div class="k-lbl">Baterai Aktif</div><div id="k-pk" class="k-val">-</div><div id="k-tot" class="k-sub">-</div></div>
         <div class="box"><div class="k-lbl">Tegangan</div><div id="k-v" class="k-val">-</div><div id="k-vlim" class="k-sub">-</div></div>
-        <div class="box"><div class="k-lbl">Total Arus</div><div id="k-i" class="k-val">-</div><div id="k-w" class="k-sub">-</div></div>
+        <div class="box"><div class="k-lbl">Total Arus &amp; Daya</div><div id="k-i" class="k-val">-</div><div id="k-w" class="k-sub" style="color:#60a5fa;font-size:15px;font-weight:700">-</div></div>
         <div class="box"><div class="k-lbl">Suhu (Min&ndash;Max)</div><div id="k-t" class="k-val">-</div><div class="k-sub">Aman &lt; 55&deg;C</div></div>
-        <div class="box"><div class="k-lbl">Limit Diminta</div><div id="k-lim" class="k-val">-</div><div class="k-sub">Charge (Mengisi) / Discharge (Memakai)</div></div>
+        <div class="box"><div class="k-lbl">Limit Diminta</div><div id="k-lim" class="k-val">-</div><div class="k-sub">Charge (Mengisi) | Discharge (Memakai)</div></div>
       </div>
     </div>
   </div>
@@ -274,7 +274,7 @@ function $(x){return document.getElementById(x);}
 function ls(k,d){try{var v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function fmtUp(s){var dd=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sc=s%60;return dd>0?(dd+' hari '+h+' jam'):h>0?(h+' jam '+m+' mnt'):(m>0?(m+' mnt '+sc+' dtk'):(sc+' dtk'));}
+function fmtUp(s){var dd=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sc=s%60;return dd>0?(dd+' hari '+h+' jam'):h>0?(h+' jam '+m+' menit'):(m>0?(m+' menit '+sc+' detik'):(sc+' detik'));}
 function deltaCol(d){return d<20?'#4ade80':(d<100?'#fbbf24':'#f87171');}
 function hm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
 function sigQ(r){return r>=-55?['Sangat baik','#4ade80']:r>=-67?['Baik','#4ade80']:r>=-75?['Cukup','#fbbf24']:['Lemah','#f87171'];}
@@ -350,6 +350,7 @@ function toView(){
 }
 
 // ================= Tampilan =================
+var THERMO='<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:2px" fill="none" stroke="#fb923c" stroke-width="2" stroke-linecap="round"><path d="M14 14.76V4a2 2 0 1 0-4 0v10.76a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>';
 function render(){
   view=toView();
   var lic=(sys&&sys.lic===false)||(bank&&bank.lic===false);
@@ -392,15 +393,15 @@ function render(){
   if(Math.abs(d.a)<0.3){fl.textContent='Diam';fl.className='pill';}
   else{fl.textContent=(d.a>=0?'Mengisi ':'Memakai ')+Math.abs(d.w/1000).toFixed(2)+' kW';fl.className='pill '+(d.a>=0?'p-ok':'p-org');}
   $('k-ah').textContent=d.rem+' Ah';
-  $('k-kwh').textContent=(d.rem*d.v/1000).toFixed(1)+' / '+(d.full*d.v/1000).toFixed(1)+' kWh';
-  $('k-pk').textContent=d.act+' Unit';$('k-tot').textContent='Total '+d.full+' Ah';
+  $('k-kwh').innerHTML='<b style="color:#4ade80">'+(d.rem*d.v/1000).toFixed(1)+' kWh</b> dari '+(d.full*d.v/1000).toFixed(1)+' kWh';
+  $('k-pk').textContent=d.act+' Unit';$('k-tot').innerHTML='Total <b style="color:#4ade80">'+d.full+' Ah</b>';
   $('k-v').textContent=Number(d.v).toFixed(2)+' V';
   $('k-vlim').textContent=Number(d.dvl).toFixed(1)+'\u2013'+Number(d.cvl).toFixed(1)+' V';
   $('k-i').textContent=(d.a>=0?'+':'')+Number(d.a).toFixed(2)+' A';$('k-i').style.color=(d.a>=0?'#4ade80':'#fb923c');
   $('k-w').textContent=(d.w>=0?'+':'')+d.w+' W';
-  $('k-t').innerHTML=d.tmin+'&ndash;'+d.tmax+' &deg;C';
-  $('k-lim').textContent=Math.round(d.ccl)+'/'+Math.round(d.dcl)+' A';
-  $('inv-foot').innerHTML='Deye CAN (500 kbps): '+(d.inv==='ok'?'<b class="cg">terhubung</b>':d.inv==='diam'?'<b class="cb">tidak menjawab '+d.invAgo+' dtk</b>':'<b class="cw">belum ada frame dari inverter</b>')+
+  $('k-t').innerHTML=THERMO+d.tmin+'&ndash;'+d.tmax+' &deg;C';
+  $('k-lim').textContent=Math.round(d.ccl)+' A | '+Math.round(d.dcl)+' A';
+  $('inv-foot').innerHTML='Deye CAN (500 kbps): '+(d.inv==='ok'?'<b class="cg">terhubung</b>':d.inv==='diam'?'<b class="cb">tidak menjawab '+d.invAgo+' detik</b>':'<b class="cw">belum ada frame dari inverter</b>')+
     ' &bull; TX '+d.canTx+' &bull; RX '+d.canRx+' &bull; Gagal kirim '+d.canErr+' &bull; Bus <b>'+esc(d.bus||'-')+'</b>';
 
   var box=$('packs-box');
