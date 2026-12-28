@@ -115,6 +115,9 @@ select.sinput option{background:#0f172a;color:var(--tx)}
 .seg button{background:#334155;color:#cbd5e1;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
 .seg button.on{background:var(--pri);color:#fff}
 pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:11px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+.hbtn{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;justify-content:flex-end}
+@media(max-width:600px){.hbtn{margin-left:0;justify-content:flex-start;width:100%}}
+@media(max-width:600px){#h-rng{margin-left:0!important}}
 </style>
 </head>
 <body>
@@ -123,16 +126,16 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
   <div class="card">
     <div class="row">
       <div>
-        <div class="row" style="justify-content:flex-start;gap:6px">
-          <h1>BMS Gateway Deye</h1>
+        <h1>BMS Gateway Deye</h1>
+        <div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px">
           <span id="p-inv" class="pill p-warn"><span class="dot"></span>Menunggu</span>
           <span id="p-alm" class="pill p-ok">Proteksi Normal</span>
         </div>
-        <div class="mu" style="margin-top:4px">Pantau Online &bull; Uptime: <b id="uptime" style="color:var(--tx)">-</b></div>
+        <div class="mu" style="margin-top:6px">Pantau Online &bull; Uptime: <b id="uptime" style="color:var(--tx)">-</b></div>
       </div>
       <div class="row" style="flex:1 1 100%">
         <span id="p-mq" class="pill" style="background:var(--box);border-color:var(--bd);color:var(--mu)">MQTT: menyambung...</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
+        <div class="hbtn">
           <button type="button" class="btn b-off" onclick="openRecModal()">&#9210; Rekam</button>
           <button type="button" class="btn b-off" onclick="openCfg()">&#9881; Pengaturan</button>
         </div>
@@ -308,7 +311,7 @@ function saveCfg(){
 }
 
 // ================= MQTT =================
-function mqPill(txt,col){var e=$('p-mq');e.innerHTML='MQTT: <b style="color:'+col+'">'+esc(txt)+'</b> &bull; '+esc(cfg.top);}
+function mqPill(txt,col){var e=$('p-mq');e.innerHTML='MQTT: <b style="color:'+col+'">'+esc(txt)+'</b>';e.title=cfg.top;}
 function connect(){
   if(client){try{client.end(true);}catch(e){}}
   mqPill('menyambung...','#fbbf24');
