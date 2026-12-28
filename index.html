@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="BMS Communicator / BMS Gateway untuk Inverter Hybrid Deye pakai Pylon CAN">
+<meta name="author" content="Teguh Sakura">
+<title>BMS Gateway untuk Deye • Pantau Online</title>
+<meta name="theme-color" content="#0b1220">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+:root{--bg:#0b1220;--card:#131c31;--box:#0d1526;--bd:#23314d;--tx:#e2e8f0;--mu:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--sky:#38bdf8;--org:#fb923c;--pri:#3b82f6}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);margin:0;padding:12px}
+.wrap{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent}
+.p-ok{background:rgba(34,197,94,.14);color:#4ade80;border-color:rgba(34,197,94,.3)}
+.p-warn{background:rgba(245,158,11,.14);color:#fbbf24;border-color:rgba(245,158,11,.35)}
+.p-bad{background:rgba(239,68,68,.16);color:#f87171;border-color:rgba(239,68,68,.4)}
+.p-sky{background:rgba(56,189,248,.14);color:#38bdf8;border-color:rgba(56,189,248,.3)}
+.p-org{background:rgba(251,146,60,.14);color:#fb923c;border-color:rgba(251,146,60,.3)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+h1{font-size:17px;margin:0}h2{font-size:15px;margin:0}
+.mu{color:var(--mu);font-size:12px}.mono{font-family:ui-monospace,monospace}
+.btn{border:none;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.b-pri{background:var(--pri);color:#fff}.b-ok{background:#16a34a;color:#fff}.b-off{background:#334155;color:#cbd5e1}
+.hero{display:grid;grid-template-columns:1fr;gap:14px;padding-top:12px;border-top:1px solid var(--bd);margin-top:10px;align-items:center}
+@media(min-width:600px){.hero{grid-template-columns:190px 1fr}}
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gauge{position:relative;width:124px;height:124px}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:520px){.kpis{grid-template-columns:repeat(3,1fr)}}
+.box{background:var(--box);border:1px solid var(--bd);border-radius:11px;padding:10px}
+.k-lbl{font-size:11px;color:var(--mu)}.k-val{font-size:16px;font-weight:700;margin-top:2px}.k-sub{font-size:11px;color:var(--mu);margin-top:1px}
+.sw{position:relative;width:52px;height:28px;border-radius:999px;border:none;cursor:pointer;transition:.2s;padding:0}
+.sw-on{background:#16a34a}.sw-off{background:#475569}
+.sw-k{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw-on .sw-k{transform:translateX(24px)}
+.seg{display:inline-flex;background:var(--box);border:1px solid var(--bd);border-radius:10px;padding:3px;gap:3px}
+.seg button{background:transparent;color:var(--mu);border:none;padding:6px 10px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer}
+.seg button.act{background:var(--pri);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.hc{background:var(--box);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;cursor:pointer;transition:.15s}
+.hc:hover,.hc.sel{border-color:#38bdf8}
+.hc .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hc .nm{font-weight:700;font-size:15px;display:flex;align-items:center;gap:7px}
+.hc .dt{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}
+.hc .dt.off{background:#64748b}
+.hc .bd{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #166534;color:#4ade80;white-space:nowrap}
+.hc .bd.al{border-color:#7f1d1d;color:#f87171;background:#3b0d0d}
+.hc .bd.wn{border-color:#713f12;color:#fbbf24}
+.hc .l2{margin-top:6px;font-weight:600}
+.hc .br{height:5px;background:rgba(148,163,184,.18);border-radius:999px;margin:9px 0 8px;overflow:hidden}
+.hc .br div{height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#22c55e)}
+.hc .r3{display:flex;justify-content:space-between;font-size:12px;gap:6px;margin-top:3px}
+.hc .r3 b{color:var(--tx)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pcard{background:var(--box);border:1px solid var(--bd);border-radius:12px;padding:11px;cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:7px}
+.pcard:hover{border-color:var(--pri)}
+.pbar-bg{height:7px;background:rgba(148,163,184,.18);border-radius:999px;overflow:hidden}
+.pbar-fg{height:100%;background:var(--ok);border-radius:999px}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:7px 5px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{color:var(--mu);font-weight:600}
+select.sinput{appearance:auto;background:var(--box);color:var(--tx)}
+select.sinput option{background:#0f172a;color:var(--tx)}
+.sinput[type=number]{width:100%;background:var(--box);padding:8px 10px;margin:4px 0 8px}
+.pwhide{-webkit-text-security:disc;text-security:disc}
+.slbl{font-size:12px;color:var(--mu);margin-top:6px}
+.shint{font-size:11px;color:var(--mu);margin:-4px 0 4px}
+input[type=number]{background:var(--card);border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:6px 9px;width:90px;font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:12px;z-index:50}
+.modal.open{display:flex}
+.m-body{background:var(--card);border:1px solid var(--bd);border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto;padding:16px}
+.cgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:10px}
+@media(min-width:480px){.cgrid{grid-template-columns:repeat(3,1fr)}}
+.wnet{width:100%;text-align:left;background:var(--box);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin:4px 0;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px}
+.wnet.sel{border-color:#3b82f6;background:#172554}
+.winput,.sinput{width:100%;box-sizing:border-box;padding:8px 10px;margin:4px 0 8px;border-radius:8px;border:1px solid var(--bd);background:var(--box);color:var(--tx);font-size:13px}
+footer{text-align:center;font-size:11px;color:var(--mu);padding:6px 0 12px}
+.hidden{display:none!important}
+.kv{background:var(--box);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-top:10px}
+.kv h3{font-size:14px;margin:0 0 6px;color:#22d3ee;padding-bottom:7px;border-bottom:1px solid var(--bd)}
+.kv .r{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-bottom:1px solid rgba(35,49,77,.6);font-size:13px}
+.kv .r:last-of-type{border-bottom:none}
+.kv .r>span:first-child{color:#cbd5e1}
+.kv .r b{font-weight:700;text-align:right}
+.kv .r i{font-style:normal;color:var(--mu);font-weight:400}
+.kv .nt{font-size:11px;color:var(--mu);margin-top:6px}
+.kv .sm{font-size:12px;margin:4px 0}
+.ct{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);margin-top:5px}
+.ct b{color:var(--tx)}
+.kv .cw,.cw{color:#fbbf24}.kv .cb,.cb{color:#f87171}.kv .cg,.cg{color:#4ade80}
+.kv{background:var(--box);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-top:10px}
+.kv h3{font-size:14px;margin:0 0 6px;color:#22d3ee;padding-bottom:7px;border-bottom:1px solid var(--bd)}
+.kv .r{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-bottom:1px solid rgba(35,49,77,.6);font-size:13px}
+.kv .r:last-of-type{border-bottom:none}
+.kv .r>span:first-child{color:#cbd5e1}
+.kv .r b{font-weight:700;text-align:right}
+.kv .r i{font-style:normal;color:var(--mu);font-weight:400}
+.kv .nt,.nt{font-size:11px;color:var(--mu);margin-top:6px}
+.kv .sm,.sm{font-size:12px;margin:4px 0}
+.ct{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);margin-top:5px}
+.ct b{color:var(--tx)}
+.kv .cw,.cw{color:#fbbf24}.kv .cb,.cb{color:#f87171}.kv .cg,.cg{color:#4ade80}
+.sinput{width:100%;box-sizing:border-box;padding:8px 10px;margin:4px 0 8px;border-radius:8px;border:1px solid var(--bd);background:var(--box);color:var(--tx);font-size:13px}
+select.sinput option{background:#0f172a;color:var(--tx)}
+.slbl{font-size:12px;color:var(--mu);margin-top:6px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{background:#334155;color:#cbd5e1;border:0;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--pri);color:#fff}
+pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:11px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <div class="row" style="justify-content:flex-start;gap:6px">
+          <h1>BMS Gateway</h1>
+          <span id="p-inv" class="pill p-warn"><span class="dot"></span>Menunggu</span>
+          <span id="p-alm" class="pill p-ok">Proteksi Normal</span>
+        </div>
+        <div class="mu" style="margin-top:4px">Huawei ESM &rarr; Deye &bull; Pantau Online &bull; Uptime: <b id="uptime" style="color:var(--tx)">-</b></div>
+      </div>
+      <div class="row" style="flex:1 1 100%">
+        <span id="p-mq" class="pill" style="background:var(--box);border-color:var(--bd);color:var(--mu)">MQTT: menyambung...</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
+          <button type="button" class="btn b-off" onclick="openRecModal()">&#9210; Rekam</button>
+          <button type="button" class="btn b-off" onclick="openCfg()">&#9881; Pengaturan</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="b-dev" class="hidden pill p-bad" style="margin-top:8px;border-radius:10px;width:100%"></div>
+    <div id="b-lic" class="hidden pill p-bad" style="margin-top:8px;border-radius:10px;width:100%"></div>
+    <div id="b-old" class="hidden pill p-warn" style="margin-top:8px;border-radius:10px;width:100%"></div>
+    <div id="b-lock" class="hidden pill p-warn" style="margin-top:8px;border-radius:10px;width:100%"></div>
+
+    <div class="hero">
+      <div class="gauge-wrap">
+        <div class="gauge">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(148,163,184,.16)" stroke-width="10"/>
+            <circle id="soc-ring" cx="60" cy="60" r="50" fill="none" stroke="#22c55e" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+          </svg>
+          <div class="gauge-txt">
+            <span id="h-soc" style="font-size:26px;font-weight:800;line-height:1">-</span>
+            <span id="h-spr" style="font-size:12px;font-weight:600;margin-top:3px;color:#4ade80">Selisih -</span>
+          </div>
+        </div>
+        <div id="h-flow" class="pill p-ok" style="margin-top:8px">Menunggu data...</div>
+      </div>
+      <div class="kpis">
+        <div class="box"><div class="k-lbl">Sisa Energi</div><div id="k-ah" class="k-val">-</div><div id="k-kwh" class="k-sub">-</div></div>
+        <div class="box"><div class="k-lbl">Pack Aktif</div><div id="k-pk" class="k-val">-</div><div id="k-tot" class="k-sub">-</div></div>
+        <div class="box"><div class="k-lbl">Tegangan</div><div id="k-v" class="k-val">-</div><div id="k-vlim" class="k-sub">-</div></div>
+        <div class="box"><div class="k-lbl">Total Arus</div><div id="k-i" class="k-val">-</div><div id="k-w" class="k-sub">-</div></div>
+        <div class="box"><div class="k-lbl">Suhu (Min&ndash;Max)</div><div id="k-t" class="k-val">-</div><div class="k-sub">Aman &lt; 55&deg;C</div></div>
+        <div class="box"><div class="k-lbl">Limit Diminta</div><div id="k-lim" class="k-val">-</div><div class="k-sub">Charge / Disch</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Detail Kondisi Baterai</h2>
+    <div class="mu" style="margin-top:2px;margin-bottom:10px">Hanya menampilkan baterai terhubung &bull; Klik untuk lihat informasi detail</div>
+    <div id="packs-box"><div class="mu">Menunggu data baterai...</div></div>
+  </div>
+
+  <div id="hist-card" class="card">
+    <div class="row" style="margin-bottom:8px">
+      <div>
+        <h2>Riwayat Baterai</h2>
+        <div id="h-sub" class="mu">Disimpan di browser ini, hanya saat halaman terbuka</div>
+      </div>
+      <div style="display:flex;gap:6px;margin-left:auto">
+        <button class="btn b-pri" onclick="histCsv()">&#11015; Unduh CSV</button>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <div class="seg" id="h-met">
+        <button data-m="a" class="on">Arus</button><button data-m="soc">SoC</button><button data-m="v">Tegangan</button>
+      </div>
+      <div class="seg" id="h-rng" style="margin-left:auto">
+        <button data-r="1">1 jam</button><button data-r="6" class="on">6 jam</button><button data-r="24">24 jam</button><button data-r="0">Semua</button>
+      </div>
+    </div>
+    <div id="h-svg" class="box" style="padding:8px;overflow:hidden"><div class="mu">Mengumpulkan riwayat (1 titik per menit)...</div></div>
+  </div>
+
+  <div class="card row mu">
+    <div id="inv-foot">Menunggu data komunikasi inverter...</div>
+    <div id="fw-foot">Gateway -</div>
+  </div>
+
+  <footer>&copy; 2026 Teguh Sakura &bull; BMS Gateway Huawei &rarr; Deye &bull; <span id="upd">belum ada data</span></footer>
+</div>
+
+<div id="cmod" class="modal" onclick="if(event.target===this)closeMod()">
+  <div class="m-body">
+    <div class="row" style="align-items:flex-start">
+      <div><h2 id="m-ttl">Baterai</h2></div>
+      <button class="btn b-off" onclick="closeMod()">Tutup</button>
+    </div>
+    <div id="m-st" class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:10px"></div>
+    <div id="m-soc" style="margin-top:10px;font-size:12px"></div>
+    <div id="m-info"></div>
+    <div id="m-cel"></div>
+  </div>
+</div>
+
+<div id="cfg-modal" class="modal" onclick="if(event.target===this)closeCfg()">
+  <div class="m-body" style="max-width:440px">
+    <div class="row">
+      <div><h2>Pengaturan</h2><div class="mu">Disimpan di browser ini</div></div>
+      <button class="btn b-off" onclick="closeCfg()">Tutup</button>
+    </div>
+    <div class="kv">
+      <h3>MQTT</h3>
+      <div class="slbl">Topik awal (sama dengan di Pengaturan gateway)</div><input id="c-top" class="sinput" autocomplete="off" spellcheck="false">
+      <div class="slbl">Broker</div><input id="c-host" class="sinput" autocomplete="off" spellcheck="false">
+      <div class="slbl">Port WebSocket (wss)</div><input id="c-port" class="sinput" inputmode="numeric" autocomplete="off">
+      <div class="nt">Link bisa langsung berisi topik, contoh <span class="mono">?t=bms.gateway.huawei.deye.001</span></div>
+    </div>
+    <div class="kv">
+      <h3>Riwayat di browser</h3>
+      <label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="c-hshow"> Tampilkan Riwayat Baterai</label>
+      <div class="slbl">Riwayat baterai (grafik) disimpan selama</div>
+      <select id="c-hkeep" class="sinput"><option value="1">1 hari</option><option value="3">3 hari</option><option value="7">7 hari</option><option value="0">Jangan simpan</option></select>
+      <div class="slbl">Rekaman komunikasi disimpan selama</div>
+      <select id="c-rkeep" class="sinput"><option value="1">1 jam</option><option value="6">6 jam</option><option value="24">24 jam</option><option value="72">3 hari</option><option value="0">Jangan simpan</option></select>
+      <div class="nt">Data hanya terkumpul selama halaman ini terbuka. Tiap HP/laptop menyimpan riwayatnya sendiri.</div>
+      <div id="c-use" class="nt"></div>
+    </div>
+    <button class="btn b-ok" style="width:100%;justify-content:center;margin-top:10px" onclick="saveCfg()">Simpan</button>
+  </div>
+</div>
+
+<div id="rec-modal" class="modal" onclick="if(event.target===this)closeRecModal()">
+  <div class="m-body" style="max-width:520px">
+    <div class="row">
+      <div><h2>Rekam Komunikasi</h2><div class="mu">Disimpan di browser &bull; <span class="mono" id="r-top">-</span>/rekam</div></div>
+      <button class="btn b-off" onclick="closeRecModal()">Tutup</button>
+    </div>
+    <div class="kv"><div id="r-st" class="sm">Memuat...</div><div id="r-tb" class="mu" style="font-size:12px"></div></div>
+    <div class="kv">
+      <label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="r-show" onchange="recShow()"> Tampilkan riwayat (200 baris terakhir)</label>
+      <pre id="r-log" class="log hidden"></pre>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        <span class="mu" style="font-size:12px">Simpan: <b id="r-keep">-</b> (ubah di Pengaturan)</span>
+        <div style="display:flex;gap:6px;margin-left:auto">
+          <button class="btn b-pri" onclick="recDownload()">&#11015; Download</button>
+          <button class="btn b-off" onclick="if(confirm('Hapus rekaman di browser ini?'))recClear()">Hapus</button>
+        </div>
+      </div>
+      <div class="nt">Rekaman dikirim gateway lewat MQTT (otomatis setiap MQTT gateway tersambung). Halaman ini menyimpannya selama terbuka, jadi tidak perlu mosquitto_sub di laptop.</div>
+    </div>
+    <div class="kv"><div class="nt" style="margin-top:0">Arti baris: <b>CAN&lt;</b> dari inverter, <b>CAN&gt;</b> dari gateway, <b>BAT&gt;</b> tanya ke baterai, <b>BAT&lt;</b> jawaban baterai, <b>INFO</b> ringkasan tiap 5 detik.</div></div>
+  </div>
+</div>
+
+<script>
+var DEF_TOP='bms.gateway.huawei.deye.001',DEF_HOST='broker.emqx.io',DEF_PORT='8084';
+var cfg={},client=null,bank=null,sys=null,packsRaw={},lastBankMs=0,devStatus='',openId=null,view=null;
+function $(x){return document.getElementById(x);}
+function ls(k,d){try{var v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmtUp(s){var dd=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sc=s%60;return dd>0?(dd+' hari '+h+' jam'):h>0?(h+' jam '+m+' mnt'):(m>0?(m+' mnt '+sc+' dtk'):(sc+' dtk'));}
+function deltaCol(d){return d<20?'#4ade80':(d<100?'#fbbf24':'#f87171');}
+function hm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function pkName(p){return 'Huawei '+(p.i+1);}
+
+// ================= Pengaturan =================
+function loadCfg(){
+  var q=new URLSearchParams(location.search);
+  cfg.top=(q.get('t')||ls('dbc_top',DEF_TOP)).trim().replace(/\/+$/,'');
+  cfg.host=ls('dbc_host',DEF_HOST);cfg.port=ls('dbc_port',DEF_PORT);
+  cfg.hshow=ls('dbc_hshow','1')==='1';cfg.hkeep=+ls('dbc_hkeep','3');cfg.rkeep=+ls('dbc_rkeep','24');
+  $('hist-card').classList.toggle('hidden',!cfg.hshow);
+}
+function openCfg(){
+  $('c-top').value=cfg.top;$('c-host').value=cfg.host;$('c-port').value=cfg.port;
+  $('c-hshow').checked=cfg.hshow;$('c-hkeep').value=String(cfg.hkeep);$('c-rkeep').value=String(cfg.rkeep);
+  var hb=(ls(histKey(),'')||'').length;
+  recCount(function(n){$('c-use').textContent='Terpakai: riwayat '+(hb/1024).toFixed(0)+' KB ('+hist.length+' titik), rekaman '+n+' baris.';});
+  $('cfg-modal').classList.add('open');
+}
+function closeCfg(){$('cfg-modal').classList.remove('open');}
+function saveCfg(){
+  var oldTop=cfg.top;
+  lsSet('dbc_top',$('c-top').value.trim()||DEF_TOP);lsSet('dbc_host',$('c-host').value.trim()||DEF_HOST);lsSet('dbc_port',$('c-port').value.trim()||DEF_PORT);
+  lsSet('dbc_hshow',$('c-hshow').checked?'1':'0');lsSet('dbc_hkeep',$('c-hkeep').value);lsSet('dbc_rkeep',$('c-rkeep').value);
+  if(location.search)history.replaceState(null,'',location.pathname);
+  loadCfg();histPrune();recPrune();
+  if(cfg.top!==oldTop){bank=null;sys=null;packsRaw={};devStatus='';lastBankMs=0;histLoad();}
+  connect();closeCfg();render();histDraw();
+}
+
+// ================= MQTT =================
+function mqPill(txt,col){var e=$('p-mq');e.innerHTML='MQTT: <b style="color:'+col+'">'+esc(txt)+'</b> &bull; '+esc(cfg.top);}
+function connect(){
+  if(client){try{client.end(true);}catch(e){}}
+  mqPill('menyambung...','#fbbf24');
+  client=mqtt.connect('wss://'+cfg.host+':'+cfg.port+'/mqtt',{clientId:'dbc_'+Math.random().toString(16).slice(2,10),clean:true,reconnectPeriod:4000,connectTimeout:10000});
+  client.on('connect',function(){mqPill('tersambung','#4ade80');client.subscribe(cfg.top+'/#');});
+  client.on('reconnect',function(){mqPill('menyambung ulang','#fbbf24');});
+  client.on('offline',function(){mqPill('terputus','#f87171');});
+  client.on('error',function(){mqPill('error','#f87171');});
+  client.on('message',function(topic,msg){
+    var sub=topic.slice(cfg.top.length+1),txt=msg.toString();
+    if(sub==='status'){devStatus=txt;render();return;}
+    if(sub==='rekam'){recAdd(txt);return;}
+    var j;try{j=JSON.parse(txt);}catch(e){return;}
+    if(sub==='bank'){var first=!bank;bank=j;lastBankMs=Date.now();histSample();if(first)setTimeout(histDraw,500);}
+    else if(sub==='system'){sys=j;}
+    else if(sub.indexOf('pack/')===0){j._ms=Date.now();packsRaw[sub.slice(5)]=j;}
+    render();
+  });
+}
+
+// ================= Data -> bentuk yang sama dengan web lokal =================
+function toView(){
+  if(!bank)return null;
+  var b=bank,now=Date.now(),list=(b.packs||[]).map(String),ps=[];
+  list.forEach(function(id,k){
+    var q=packsRaw[id];if(!q)return;
+    var cells=q.cells||[],n=cells.length,sum=0,mn=1e9,mx=-1,mnI=0,mxI=0;
+    cells.forEach(function(v,i){sum+=v;if(v<mn){mn=v;mnI=i;}if(v>mx){mx=v;mxI=i;}});
+    var fx=q.fx||[],prot=fx.some(function(f){return f[0];});
+    var on=(now-q._ms)<60000;
+    var cond=(q.tv&&(q.tmax>=55||q.tmin<=0))?'ALARM Suhu':(q.a>0.5?'Mengisi':(q.a<-0.5?'Memakai':'Standby'));
+    if(prot)cond='Proteksi BMS';
+    ps.push({i:(q.slot||k+1)-1,id:+id,on:on,v:q.v,a:q.a,w:Math.round(q.v*q.a),soc:Math.round(q.soc),soh:q.soh,ah:q.ah,
+      cyc:q.cyc,dah:q.dah,bal:q.bal||0,bo:q.bo!==false,bv:q.vbus,cells:cells,tc:q.tc||[],cv:n>0,cmn:mn,cmx:mx,cmnI:mnI,cmxI:mxI,
+      cav:n?Math.round(sum/n):0,dm:n?mx-mn:0,cs:sum,so:q.sumOk!==false,fx:fx,pcl:q.pcl,pcw:q.pcw,pdl:q.pdl,pdw:q.pdw,
+      pcd:q.pcd||50,pdd:q.pdd||100,t:q.tv===false?'-':q.tmax,cond:cond,ago:Math.round((now-q._ms)/1000)});
+  });
+  return {b:b,packs:ps};
+}
+
+// ================= Tampilan =================
+function render(){
+  view=toView();
+  var lic=(sys&&sys.lic===false)||(bank&&bank.lic===false);
+  var bl=$('b-lic');bl.classList.toggle('hidden',!lic);
+  if(lic)bl.textContent=(sys&&sys.msg)?sys.msg:'Perangkat belum berlisensi. Hubungi teguh.sakura@yahoo.com';
+  var bd=$('b-dev');bd.classList.toggle('hidden',devStatus!=='offline');
+  if(devStatus==='offline')bd.textContent='Gateway offline (tidak tersambung ke MQTT). Data di bawah adalah data terakhir.';
+  var age=lastBankMs?Math.round((Date.now()-lastBankMs)/1000):-1;
+  $('upd').textContent=age<0?'belum ada data':'data '+age+' detik lalu';
+  var old=bank&&age>30&&devStatus!=='offline';
+  $('b-old').classList.toggle('hidden',!old);
+  if(old)$('b-old').textContent='Data terakhir '+age+' detik lalu. Internet gateway mungkin putus.';
+  if(sys){$('uptime').textContent=fmtUp(sys.up||0);
+    $('fw-foot').innerHTML='Gateway '+(sys.fw?(/^\d/.test(sys.fw)?'Versi '+esc(sys.fw):esc(sys.fw)):'-')+' &bull; WiFi '+(sys.rssi||'-')+' dBm';}
+
+  var ip=$('p-inv'),ap=$('p-alm');
+  if(!bank||bank.valid===false||lic){
+    ip.className='pill p-bad';ip.innerHTML='<span class="dot"></span>Menunggu Baterai';
+    if(bank&&bank.valid===false&&!lic)$('packs-box').innerHTML='<div class="box mu" style="text-align:center;padding:18px">Gateway belum membaca baterai.</div>';
+    return;
+  }
+  var d=bank;
+  if(d.inv==='ok'){ip.className='pill p-ok';ip.innerHTML='<span class="dot"></span>Komunikasi Inverter';}
+  else if(d.inv==='diam'){ip.className='pill p-bad';ip.innerHTML='<span class="dot"></span>Inverter Terputus';}
+  else{ip.className='pill p-warn';ip.innerHTML='<span class="dot"></span>Belum ada data inverter';}
+  if(d.fault){ap.className='pill p-bad';ap.textContent='ALARM AKTIF';}else{ap.className='pill p-ok';ap.textContent='Proteksi Normal';}
+
+  var lockTx=(d.lock||'').replace('Peringatan: jumlah tegangan sel tidak cocok dengan tegangan baterai.','').trim();
+  var sb=view.packs.filter(function(p){return p.on&&p.cv&&!p.so;}).map(pkName);
+  if(sb.length)lockTx=(lockTx?lockTx+' ':'')+'Peringatan: jumlah tegangan sel tidak sama dengan tegangan baterai di '+sb.join(', ')+' (klik baterai untuk detail).';
+  var lk=$('b-lock');lk.classList.toggle('hidden',!lockTx);
+  if(lockTx){lk.textContent=lockTx;lk.className='pill '+(lockTx.indexOf('BAHAYA')===0?'p-bad':'p-warn');lk.style.cssText='margin-top:8px;border-radius:10px;width:100%';}
+
+  $('h-soc').textContent=d.soc+'%';
+  $('h-spr').textContent='Selisih '+d.spr+'%';$('h-spr').style.color=(d.spr<=4?'#4ade80':'#fbbf24');
+  $('soc-ring').setAttribute('stroke-dashoffset',(314.16*(1-d.soc/100)).toFixed(1));
+  $('soc-ring').setAttribute('stroke',d.soc<=15?'#ef4444':(d.soc<=30?'#f59e0b':'#22c55e'));
+  var fl=$('h-flow');
+  if(Math.abs(d.a)<0.3){fl.textContent='Diam';fl.className='pill';}
+  else{fl.textContent=(d.a>=0?'Mengisi ':'Memakai ')+Math.abs(d.w/1000).toFixed(2)+' kW';fl.className='pill '+(d.a>=0?'p-ok':'p-org');}
+  $('k-ah').textContent=d.rem+' Ah';
+  $('k-kwh').textContent=(d.rem*d.v/1000).toFixed(1)+' / '+(d.full*d.v/1000).toFixed(1)+' kWh';
+  $('k-pk').textContent=d.act+' Unit';$('k-tot').textContent='Total '+d.full+' Ah';
+  $('k-v').textContent=Number(d.v).toFixed(2)+' V';
+  $('k-vlim').textContent=Number(d.dvl).toFixed(1)+'\u2013'+Number(d.cvl).toFixed(1)+' V';
+  $('k-i').textContent=(d.a>=0?'+':'')+Number(d.a).toFixed(2)+' A';$('k-i').style.color=(d.a>=0?'#4ade80':'#fb923c');
+  $('k-w').textContent=(d.w>=0?'+':'')+d.w+' W';
+  $('k-t').innerHTML=d.tmin+'&ndash;'+d.tmax+' &deg;C';
+  $('k-lim').textContent=Math.round(d.ccl)+'/'+Math.round(d.dcl)+' A';
+  $('inv-foot').innerHTML='Deye CAN (500 kbps): '+(d.inv==='ok'?'<b class="cg">terhubung</b>':d.inv==='diam'?'<b class="cb">tidak menjawab '+d.invAgo+' dtk</b>':'<b class="cw">belum ada frame dari inverter</b>')+
+    ' &bull; TX '+d.canTx+' &bull; RX '+d.canRx+' &bull; Gagal kirim '+d.canErr+' &bull; Bus <b>'+esc(d.bus||'-')+'</b>';
+
+  var box=$('packs-box');
+  if(!view.packs.length){box.innerHTML='<div class="box mu" style="text-align:center;padding:18px">Menunggu data baterai...</div>';return;}
+  var h='<div class="cards">';
+  view.packs.forEach(function(p){
+    var n=p.fx.length,bd;
+    if(!p.on)bd='<span class="bd wn">data lama</span>';
+    else if(n>0)bd='<span class="bd al">'+n+' alarm</span>';
+    else if(p.cv&&!p.so)bd='<span class="bd wn">cek tegangan</span>';
+    else bd='<span class="bd">no alarm</span>';
+    h+='<div class="hc'+(openId===p.id?' sel':'')+'" onclick="openMod('+p.id+')">'+
+      '<div class="t"><span class="nm"><span class="dt'+(p.on?'':' off')+'"></span>'+pkName(p)+' <span class="mu" style="font-weight:400">#'+p.id+'</span></span>'+bd+'</div>'+
+      '<div class="l2">'+p.v.toFixed(2)+' V &middot; '+p.a.toFixed(2)+' A &middot; '+p.w+' W</div>'+
+      '<div class="br"><div style="width:'+p.soc+'%"></div></div>'+
+      '<div class="r3"><span class="mu">SOC <b>'+p.soc+' %</b></span><span class="mu">SOH <b>'+(p.soh>0?p.soh+' %':'-')+'</b></span>'+
+        (p.cv?'<span class="mu">&Delta; <b style="color:'+deltaCol(p.dm)+'">'+p.dm+' mV</b></span>':'<span></span>')+'</div>'+
+      (p.cv?'<div class="r3"><span class="mu">Cell</span><span class="mu">min <b>'+(p.cmn/1000).toFixed(3)+'</b></span><span class="mu">max <b>'+(p.cmx/1000).toFixed(3)+'</b></span><span class="mu">avg <b>'+(p.cav/1000).toFixed(3)+'</b></span></div>':'')+
+      '<div class="mu" style="font-size:12px;margin-top:6px">'+(p.on?'online':'offline')+' &bull; '+p.cond+' &bull; '+p.t+' &deg;C &bull; Discharge '+p.cyc+'x</div>'+
+    '</div>';
+  });
+  box.innerHTML=h+'</div>';
+  renderModal();
+}
+
+// ================= Modal detail (sama dengan web lokal gateway) =================
+function openMod(id){openId=id;renderModal();$('cmod').classList.add('open');}
+function closeMod(){openId=null;$('cmod').classList.remove('open');}
+function mRow(l,v){return '<div class="r"><span>'+l+'</span><b>'+v+'</b></div>';}
+function mLim(v,def,ah,why){
+  if(v===undefined||v===null)return '-';
+  var s=(v<=0?'<span class="cb">0 A</span>':(v<def?'<span class="cw">'+v+' A</span>':v+' A'))+' <i>('+(ah>0?(v/ah).toFixed(2):'-')+' C)</i>';
+  if(v<def)s+='<div class="'+(v<=0?'cb':'cw')+'" style="font-size:11px;font-weight:400">'+esc(why||'')+'</div>';
+  return s;
+}
+function renderModal(){
+  if(openId===null||!view)return;
+  var p=null;view.packs.forEach(function(q){if(q.id===openId)p=q;});
+  if(!p)return;
+  $('m-ttl').textContent=pkName(p)+' (Address '+p.id+')';
+  var sc=p.soc>=50?'#22c55e':(p.soc>=20?'#f59e0b':'#ef4444');
+  $('m-st').innerHTML=
+    '<div class="box"><div class="k-lbl">Volt</div><div style="font-weight:700">'+p.v.toFixed(2)+'V</div></div>'+
+    '<div class="box"><div class="k-lbl">Arus</div><div style="font-weight:700">'+(p.a>=0?'+':'')+p.a.toFixed(1)+'A</div></div>'+
+    '<div class="box"><div class="k-lbl">Daya</div><div style="font-weight:700">'+(p.w>=0?'+':'')+p.w+'W</div></div>'+
+    '<div class="box"><div class="k-lbl">SoH</div><div style="font-weight:700;color:'+(p.soh>=80?'#4ade80':'#fbbf24')+'">'+(p.soh>0?p.soh+'%':'-')+'</div></div>';
+  $('m-soc').innerHTML='<div class="row"><span class="mu">SoC'+(p.on?'':' &bull; <span class="cw">data '+p.ago+' detik lalu</span>')+'</span><b style="color:'+sc+';font-size:15px">'+p.soc+'%</b></div>'+
+    '<div class="pbar-bg" style="height:10px;margin-top:5px"><div class="pbar-fg" style="width:'+p.soc+'%;background:'+sc+'"></div></div>';
+  var h='<div class="kv">'+
+    mRow('Status',p.cond)+mRow('Pack Voltage',p.v.toFixed(2)+' V')+
+    mRow('Tegangan Bus (DC-DC)',p.bo?Number(p.bv).toFixed(2)+' V':'-')+
+    mRow('Kapasitas / <span style="color:'+sc+'">Sisa</span>',p.ah+' Ah <span style="color:'+sc+'">('+Math.round(p.ah*p.soc/100)+' Ah)</span>')+
+    mRow('Discharge Times / <span class="cg">Discharged Capacity</span>','<span style="white-space:nowrap">'+p.cyc+' kali / <span class="cg">'+(p.dah!==undefined?p.dah:'-')+' Ah</span></span>');
+  if(p.pcl!==undefined){
+    h+=mRow('Default Charge Limit Baterai Ini',p.pcd+' A <i>('+(p.ah>0?(p.pcd/p.ah).toFixed(2):'-')+' C)</i>')+
+       mRow('Charge Limit BMS Baterai Ini',mLim(p.pcl,p.pcd,p.ah,p.pcw))+
+       mRow('Discharge Limit BMS Baterai Ini',mLim(p.pdl,p.pdd,p.ah,p.pdw));
+  }
+  if(p.fx.length)p.fx.forEach(function(f){h+=mRow(f[0]?'Proteksi BMS':'Alarm BMS','<span class="'+(f[0]?'cb':'cw')+'">'+esc(f[1])+'</span>');});
+  else h+=mRow('Status BMS','<span class="cg">Normal</span>');
+  var oth=0,no=0;
+  view.packs.forEach(function(q){if(q!==p&&q.on){oth+=q.a;no++;}});
+  if(no>0&&p.on){oth/=no;var lp=oth>=0?p.pcl:p.pdl;
+    if(lp>0&&Math.abs(oth)>3&&(p.a*oth>=0)&&Math.abs(p.a)<Math.abs(oth)*0.6)
+      h+='<div class="nt cw" style="padding:6px 2px">Arus baterai ini '+Math.abs(p.a).toFixed(1)+' A, sedangkan baterai lain rata-rata '+Math.abs(oth).toFixed(1)+' A. Cek kabel/terminal, baut busbar, atau breaker baterai ini.</div>';}
+  if(p.cv&&!p.so)h+='<div class="nt cw">Jumlah tegangan sel '+(p.cs/1000).toFixed(2)+' V tidak cocok dengan tegangan baterai '+p.v.toFixed(2)+' V (selisih '+Math.abs(p.cs/1000-p.v).toFixed(2)+' V)</div>';
+  $('m-info').innerHTML=h+'</div>';
+  if(!p.cv){$('m-cel').innerHTML='<div class="kv"><span class="cw">Data cell belum tersedia.</span></div>';return;}
+  var tc=p.tc,tn=999,tx=-999,tnI=-1,txI=-1,ts=0,tk=0;
+  tc.forEach(function(t,k){if(t===null||t===undefined)return;ts+=t;tk++;if(t<tn){tn=t;tnI=k;}if(t>tx){tx=t;txI=k;}});
+  var c='<div class="kv"><h3>Tegangan &amp; Temperatur Sel</h3>'+
+    '<div class="sm">Selisih cell: <b>'+p.dm+' mV</b> &bull; <span style="color:#38bdf8">Min C'+(p.cmnI+1)+' ('+(p.cmn/1000).toFixed(3)+'V)</span> &bull; <span class="mu">Avg '+(p.cav/1000).toFixed(3)+'V</span> &bull; <span style="color:#fb923c">Max C'+(p.cmxI+1)+' ('+(p.cmx/1000).toFixed(3)+'V)</span></div>'+
+    (tk?'<div class="sm">Selisih suhu: <b>'+(tx-tn)+'&deg;C</b> &bull; <span style="color:#38bdf8">Min C'+(tnI+1)+' ('+tn+'&deg;C)</span> &bull; <span class="mu">Avg '+(ts/tk).toFixed(1)+'&deg;C</span> &bull; <span style="color:#fb923c">Max C'+(txI+1)+' ('+tx+'&deg;C)</span></div>'
+       :'<div class="sm cb">Suhu sel tidak terbaca (sensor rusak / tidak dikirim BMS)</div>')+'<div class="cgrid">';
+  for(var k=0;k<p.cells.length;k++){
+    var mv=p.cells[k],pct=Math.max(4,Math.min(100,Math.round((mv-2800)*100/850))),col='#22c55e',vc='';
+    if(k===p.cmnI){col='#38bdf8';vc='color:#38bdf8';}else if(k===p.cmxI){col='#fb923c';vc='color:#fb923c';}
+    var t=(k<tc.length)?tc[k]:null,tcol='';
+    if(t!==null&&t!==undefined&&tx!==tn){if(k===txI)tcol='color:#fb923c';else if(k===tnI)tcol='color:#38bdf8';}
+    c+='<div class="box"><div class="row" style="font-size:12px;'+vc+'"><b>Cell '+(k+1)+(((p.bal>>k)&1)?' <span title="balancing" style="color:#a78bfa;font-size:10px">BAL</span>':'')+'</b><span class="mono">'+(mv/1000).toFixed(3)+'V</span></div>'+
+       '<div class="pbar-bg" style="height:6px;margin-top:5px"><div class="pbar-fg" style="width:'+pct+'%;background:'+col+'"></div></div>'+
+       '<div class="ct"><span>Temperatur</span><b style="'+tcol+'">'+((t===null||t===undefined)?'-':t+'&deg;C')+'</b></div></div>';
+  }
+  $('m-cel').innerHTML=c+'</div></div>';
+}
+
+// ================= Riwayat baterai (localStorage, 1 titik per menit) =================
+var hist=[],histLast=0,hMet='a',hRng=6;
+var COLS=['#38bdf8','#4ade80','#fbbf24','#f472b6','#a78bfa','#fb7185','#2dd4bf','#f97316','#60a5fa','#e879f9'];
+function histKey(){return 'dbc_hist_'+cfg.top;}
+function histLoad(){try{hist=JSON.parse(ls(histKey(),'[]'))||[];}catch(e){hist=[];}histLast=hist.length?hist[hist.length-1].t:0;}
+function histSave(){
+  if(!lsSet(histKey(),JSON.stringify(hist))){hist.splice(0,Math.ceil(hist.length/4));lsSet(histKey(),JSON.stringify(hist));}
+}
+function histPrune(){
+  if(!cfg.hkeep){hist=[];try{localStorage.removeItem(histKey());}catch(e){}return;}
+  var lim=Date.now()-cfg.hkeep*86400000,i=0;while(i<hist.length&&hist[i].t<lim)i++;
+  if(i){hist.splice(0,i);histSave();}
+}
+function histSample(){
+  if(!cfg.hkeep||!bank||bank.valid===false)return;
+  var now=Date.now();if(now-histLast<60000)return;
+  histLast=now;var v=toView();if(!v)return;
+  var p={};v.packs.forEach(function(q){if(q.on)p[q.id]=[Math.round(q.a*10)/10,q.soc,Math.round(q.v*100)/100];});
+  hist.push({t:now,s:bank.soc,v:Math.round(bank.v*100)/100,a:Math.round(bank.a*10)/10,p:p});
+  histPrune();histSave();histDraw();
+}
+function histDraw(){
+  if(!cfg.hshow)return;
+  var sv=$('h-svg'),lim=hRng?Date.now()-hRng*3600000:0,rec=hist.filter(function(r){return r.t>=lim;});
+  $('h-sub').textContent='Disimpan di browser ini ('+hist.length+' titik, maks '+cfg.hkeep+' hari), hanya saat halaman terbuka';
+  if(rec.length<2){sv.innerHTML='<div class="mu">Grafik muncul setelah minimal 2 titik (2 menit halaman terbuka).</div>';return;}
+  var ids=[];rec.forEach(function(r){Object.keys(r.p).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});});ids.sort();
+  var idx=hMet==='a'?0:(hMet==='soc'?1:2),unit=hMet==='a'?'A':(hMet==='soc'?'%':'V');
+  var mn=1e9,mx=-1e9;
+  rec.forEach(function(r){ids.forEach(function(id){var x=r.p[id];if(x){var y=x[idx];if(y<mn)mn=y;if(y>mx)mx=y;}});});
+  if(hMet==='a'){mn=Math.min(mn,0);mx=Math.max(mx,0);}
+  if(mx-mn<(hMet==='v'?0.4:4)){var c=(mx+mn)/2,hw=hMet==='v'?0.2:2;mn=c-hw;mx=c+hw;}
+  var W=640,H=150,PL=38,PR=10,PT=10,PB=24,t0=rec[0].t,t1=rec[rec.length-1].t,span=Math.max(1,t1-t0);
+  function X(t){return PL+(t-t0)/span*(W-PL-PR);}function Y(y){return PT+(mx-y)/(mx-mn)*(H-PT-PB);}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">';
+  for(var ti=0;ti<5;ti++){var tt=t0+span*ti/4,tx=X(tt);
+    s+='<line x1="'+tx.toFixed(1)+'" y1="'+PT+'" x2="'+tx.toFixed(1)+'" y2="'+(H-PB)+'" stroke="#1e293b"/>';
+    var lab=new Date(tt);s+='<text x="'+tx.toFixed(1)+'" y="'+(H-6)+'" fill="#94a3b8" font-size="10" text-anchor="'+(ti===0?'start':(ti===4?'end':'middle'))+'">'+(hRng>24||hRng===0&&span>86400000?(lab.getDate()+'/'+(lab.getMonth()+1)+' '):'')+hm(lab)+'</text>';}
+  if(hMet==='a'&&mn<0&&mx>0)s+='<line x1="'+PL+'" y1="'+Y(0).toFixed(1)+'" x2="'+(W-PR)+'" y2="'+Y(0).toFixed(1)+'" stroke="#334155" stroke-dasharray="3,3"/>';
+  var dg=hMet==='v'?2:0;
+  s+='<text x="2" y="'+(PT+8)+'" fill="#94a3b8" font-size="10">'+mx.toFixed(dg)+unit+'</text><text x="2" y="'+(H-PB)+'" fill="#94a3b8" font-size="10">'+mn.toFixed(dg)+unit+'</text>';
+  ids.forEach(function(id,k){var pts='',seg=[],prevT=0;
+    rec.forEach(function(r){var x=r.p[id];
+      if(!x||(prevT&&r.t-prevT>180000)){if(pts){seg.push(pts);pts='';}}
+      if(x)pts+=(pts?' ':'')+X(r.t).toFixed(1)+','+Y(x[idx]).toFixed(1);prevT=r.t;});
+    if(pts)seg.push(pts);
+    seg.forEach(function(q){s+='<polyline fill="none" stroke="'+COLS[k%COLS.length]+'" stroke-width="1.8" points="'+q+'"/>';});});
+  s+='</svg><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:11px">';
+  ids.forEach(function(id,k){var q=packsRaw[id],nm=q&&q.slot?'Huawei '+q.slot+' ('+id+')':id;
+    s+='<span style="color:'+COLS[k%COLS.length]+'">&#9632; '+esc(nm)+'</span>';});
+  sv.innerHTML=s+'</div><div class="nt">Garis terputus = halaman tertutup / gateway tidak mengirim data.</div>';
+}
+function histCsv(){
+  var ids=[];hist.forEach(function(r){Object.keys(r.p).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});});ids.sort();
+  var out='Waktu,Bank_SoC,Bank_V,Bank_A';ids.forEach(function(id){out+=',ID'+id+'_A,ID'+id+'_SoC,ID'+id+'_V';});out+='\n';
+  hist.forEach(function(r){var d=new Date(r.t);
+    out+=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+' '+hm(d)+','+r.s+','+r.v+','+r.a;
+    ids.forEach(function(id){var x=r.p[id];out+=x?','+x[0]+','+x[1]+','+x[2]:',,,';});out+='\n';});
+  dl(out,'riwayat_baterai.csv','text/csv');
+}
+function dl(text,name,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}
+function segInit(id,cb){var b=$(id).querySelectorAll('button');for(var i=0;i<b.length;i++)b[i].onclick=function(){for(var k=0;k<b.length;k++)b[k].classList.remove('on');this.classList.add('on');cb(this);};}
+segInit('h-met',function(e){hMet=e.getAttribute('data-m');histDraw();});
+segInit('h-rng',function(e){hRng=+e.getAttribute('data-r');histDraw();});
+
+// ================= Rekam komunikasi (IndexedDB) =================
+var db=null,recBuf=[],recTot=0,recMsgN=0,recLastMs=0,recTimer=null;
+function dbOpen(cb){
+  if(db)return cb();
+  try{var rq=indexedDB.open('dbc_rekam',1);
+    rq.onupgradeneeded=function(){var s=rq.result.createObjectStore('r',{autoIncrement:true});s.createIndex('t','t');};
+    rq.onsuccess=function(){db=rq.result;cb();};rq.onerror=function(){db=null;};
+  }catch(e){}
+}
+function recAdd(txt){
+  if(!cfg.rkeep)return;
+  var now=Date.now(),lines=txt.split('\n');
+  lines.forEach(function(l){if(l)recBuf.push({t:now,k:cfg.top,s:l});});
+  recMsgN+=lines.length;recLastMs=now;
+}
+function recFlush(){
+  if(!recBuf.length)return;
+  var b=recBuf;recBuf=[];
+  dbOpen(function(){if(!db)return;var tx=db.transaction('r','readwrite'),st=tx.objectStore('r');b.forEach(function(x){st.add(x);});});
+}
+function recPrune(){
+  dbOpen(function(){if(!db)return;
+    var lim=cfg.rkeep?Date.now()-cfg.rkeep*3600000:Date.now()+1;
+    var tx=db.transaction('r','readwrite'),ix=tx.objectStore('r').index('t');
+    ix.openCursor(IDBKeyRange.upperBound(lim,true)).onsuccess=function(e){var c=e.target.result;if(c){c.delete();c.continue();}};});
+}
+function recCount(cb){dbOpen(function(){if(!db)return cb(0);var r=db.transaction('r').objectStore('r').count();r.onsuccess=function(){cb(r.result);};});}
+function recEach(each,done){dbOpen(function(){if(!db)return done();
+  var rq=db.transaction('r').objectStore('r').openCursor();
+  rq.onsuccess=function(e){var c=e.target.result;if(c){if(c.value.k===cfg.top)each(c.value);c.continue();}else done();};});}
+function fmtT(ms){var d=new Date(ms);return hm(d)+':'+('0'+d.getSeconds()).slice(-2);}
+function recUpd(){
+  recFlush();
+  $('r-top').textContent=cfg.top;
+  $('r-keep').textContent={0:'mati',1:'1 jam',6:'6 jam',24:'24 jam',72:'3 hari'}[cfg.rkeep]||(cfg.rkeep+' jam');
+  var ago=recLastMs?Math.round((Date.now()-recLastMs)/1000):-1;
+  if(!cfg.rkeep)$('r-st').innerHTML='<span class="cw">Rekaman di browser dimatikan (ubah di Pengaturan).</span>';
+  else if(ago>=0&&ago<30)$('r-st').innerHTML='<span class="cb"><b>&#9679; MENERIMA REKAMAN</b></span> &bull; '+recMsgN+' baris sejak halaman dibuka';
+  else $('r-st').innerHTML='<span class="mu">Tidak ada rekaman masuk'+(ago>=0?' ('+ago+' detik)':'')+'. Pastikan rekam MQTT di gateway aktif.</span>';
+  recCount(function(n){$('r-tb').textContent='Tersimpan di browser: '+n+' baris';});
+  if($('r-show').checked)recShow();
+}
+function recShow(){
+  var pre=$('r-log'),on=$('r-show').checked;pre.classList.toggle('hidden',!on);if(!on)return;
+  var last=[];recEach(function(v){last.push(v);if(last.length>200)last.shift();},function(){
+    var atBottom=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-20;
+    pre.textContent=last.map(function(v){return fmtT(v.t)+'  '+v.s;}).join('\n')||'(belum ada rekaman)';
+    if(atBottom)pre.scrollTop=pre.scrollHeight;});
+}
+function recDownload(){recFlush();setTimeout(function(){var out=[];recEach(function(v){var d=new Date(v.t);out.push(d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+' '+fmtT(v.t)+'  '+v.s);},function(){dl(out.join('\n')+'\n','rekam_'+cfg.top+'.txt','text/plain');});},300);}
+function recClear(){dbOpen(function(){if(!db)return;var tx=db.transaction('r','readwrite');tx.objectStore('r').clear();tx.oncomplete=function(){recMsgN=0;recUpd();};});}
+function openRecModal(){recUpd();if(recTimer)clearInterval(recTimer);recTimer=setInterval(recUpd,2000);$('rec-modal').classList.add('open');}
+function closeRecModal(){if(recTimer)clearInterval(recTimer);recTimer=null;$('rec-modal').classList.remove('open');}
+
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeMod();closeCfg();closeRecModal();}});
+loadCfg();histLoad();histPrune();connect();dbOpen(function(){recPrune();});
+setInterval(render,2000);setInterval(recFlush,3000);setInterval(recPrune,300000);setInterval(histDraw,60000);
+histDraw();
+</script>
+</body>
+</html>
