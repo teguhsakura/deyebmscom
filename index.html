@@ -160,11 +160,11 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
       </div>
       <div class="kpis">
         <div class="box"><div class="k-lbl">Sisa Energi</div><div id="k-ah" class="k-val">-</div><div id="k-kwh" class="k-sub">-</div></div>
-        <div class="box"><div class="k-lbl">Pack Aktif</div><div id="k-pk" class="k-val">-</div><div id="k-tot" class="k-sub">-</div></div>
+        <div class="box"><div class="k-lbl">Baterai Aktif</div><div id="k-pk" class="k-val">-</div><div id="k-tot" class="k-sub">-</div></div>
         <div class="box"><div class="k-lbl">Tegangan</div><div id="k-v" class="k-val">-</div><div id="k-vlim" class="k-sub">-</div></div>
         <div class="box"><div class="k-lbl">Total Arus</div><div id="k-i" class="k-val">-</div><div id="k-w" class="k-sub">-</div></div>
         <div class="box"><div class="k-lbl">Suhu (Min&ndash;Max)</div><div id="k-t" class="k-val">-</div><div class="k-sub">Aman &lt; 55&deg;C</div></div>
-        <div class="box"><div class="k-lbl">Limit Diminta</div><div id="k-lim" class="k-val">-</div><div class="k-sub">Charge / Disch</div></div>
+        <div class="box"><div class="k-lbl">Limit Diminta</div><div id="k-lim" class="k-val">-</div><div class="k-sub">Charge (Mengisi) / Discharge (Memakai)</div></div>
       </div>
     </div>
   </div>
@@ -419,7 +419,7 @@ function render(){
       '<div class="r3"><span class="mu">SOC <b>'+p.soc+' %</b></span><span class="mu">SOH <b>'+(p.soh>0?p.soh+' %':'-')+'</b></span>'+
         (p.cv?'<span class="mu">&Delta; <b style="color:'+deltaCol(p.dm)+'">'+p.dm+' mV</b></span>':'<span></span>')+'</div>'+
       (p.cv?'<div class="r3"><span class="mu">Cell</span><span class="mu">min <b>'+(p.cmn/1000).toFixed(3)+'</b></span><span class="mu">max <b>'+(p.cmx/1000).toFixed(3)+'</b></span><span class="mu">avg <b>'+(p.cav/1000).toFixed(3)+'</b></span></div>':'')+
-      '<div class="mu" style="font-size:12px;margin-top:6px">'+(p.on?'online':'offline')+' &bull; '+p.cond+' &bull; '+p.t+' &deg;C &bull; Discharge '+p.cyc+'x</div>'+
+      '<div class="r3" style="margin-top:6px"><span><b style="color:'+(p.on?'#4ade80':'#f87171')+'">'+(p.on?'online':'offline')+'</b></span><span class="mu">'+p.cond+'</span><span class="mu">'+p.t+' &deg;C</span><span class="mu">Discharge <b>'+p.cyc+'x</b></span></div>'+
     '</div>';
   });
   box.innerHTML=h+'</div>';
@@ -508,36 +508,90 @@ function histSample(){
   hist.push({t:now,s:bank.soc,v:Math.round(bank.v*100)/100,a:Math.round(bank.a*10)/10,p:p});
   histPrune();histSave();histDraw();
 }
+// ---- grafik: zoom (roda mouse / tombol +/-) dan geser (seret kiri-kanan) ----
+var hZ=null,HW=640,HH=150,HPL=38,HPR=10,HPT=10,HPB=24,hFull=null,hDrag=null,hPts={};
+function histInit(){
+  var sv=$('h-svg');if($('h-plot'))return true;
+  sv.innerHTML='<div class="row" style="margin-bottom:6px;gap:6px">'+
+    '<div class="seg"><button onclick="histZoom(0.5)" title="Perbesar">&#xFF0B; Zoom</button><button onclick="histZoom(2)" title="Perkecil">&minus;</button><button onclick="histZoomReset()">Reset</button></div>'+
+    '<span id="h-win" class="mu" style="font-size:11px;margin-left:auto"></span></div>'+
+    '<svg id="h-plot" viewBox="0 0 '+HW+' '+HH+'" style="width:100%;height:auto;display:block;touch-action:pan-y;cursor:grab;user-select:none"></svg>'+
+    '<div id="h-leg" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:11px"></div>'+
+    '<div id="h-msg" class="nt">Geser grafik ke kiri/kanan untuk melihat jam lain. Zoom: tombol &#xFF0B;/&minus;, roda mouse, atau ketuk dua kali. Garis terputus = halaman tertutup / gateway tidak mengirim data.</div>';
+  var g=$('h-plot');
+  g.addEventListener('wheel',function(e){e.preventDefault();histZoom(e.deltaY<0?0.8:1.25,histTimeAt(e.clientX));},{passive:false});
+  g.addEventListener('pointerdown',function(e){if(!hFull)return;var w=histWin();hDrag={x:e.clientX,a:w.a,b:w.b,id:e.pointerId,moved:false};g.setPointerCapture(e.pointerId);g.style.cursor='grabbing';});
+  g.addEventListener('pointermove',function(e){if(!hDrag||e.pointerId!==hDrag.id)return;
+    var r=g.getBoundingClientRect(),dx=(e.clientX-hDrag.x)/r.width*HW,dt=-dx/(HW-HPL-HPR)*(hDrag.b-hDrag.a);
+    if(Math.abs(e.clientX-hDrag.x)>3)hDrag.moved=true;
+    histSetWin(hDrag.a+dt,hDrag.b+dt);});
+  var up=function(){if(hDrag){hDrag=null;g.style.cursor='grab';}};
+  g.addEventListener('pointerup',up);g.addEventListener('pointercancel',up);
+  g.addEventListener('dblclick',function(e){histZoom(0.5,histTimeAt(e.clientX));});
+  return true;
+}
+function histTimeAt(cx){var g=$('h-plot'),r=g.getBoundingClientRect(),w=histWin(),fx=(cx-r.left)/r.width*HW;
+  return w.a+Math.max(0,Math.min(1,(fx-HPL)/(HW-HPL-HPR)))*(w.b-w.a);}
+function histWin(){return hZ||hFull||{a:0,b:1};}
+function histSetWin(a,b){
+  if(!hFull)return;var span=b-a,full=hFull.b-hFull.a;
+  if(span>=full){hZ=null;histRender();return;}
+  if(a<hFull.a){a=hFull.a;b=a+span;}if(b>hFull.b){b=hFull.b;a=b-span;}
+  hZ={a:a,b:b};histRender();
+}
+function histZoom(f,at){
+  if(!hFull)return;var w=histWin(),c=(at===undefined)?(w.a+w.b)/2:at,span=Math.max(10*60000,(w.b-w.a)*f);
+  var k=(c-w.a)/((w.b-w.a)||1);histSetWin(c-span*k,c+span*(1-k));
+}
+function histZoomReset(){hZ=null;histRender();}
 function histDraw(){
   if(!cfg.hshow)return;
-  var sv=$('h-svg'),lim=hRng?Date.now()-hRng*3600000:0,rec=hist.filter(function(r){return r.t>=lim;});
   $('h-sub').textContent='Disimpan di browser ini ('+hist.length+' titik, maks '+cfg.hkeep+' jam), hanya saat halaman terbuka';
-  if(rec.length<2){sv.innerHTML='<div class="mu">Grafik muncul setelah minimal 2 titik (2 menit halaman terbuka).</div>';return;}
-  var ids=[];rec.forEach(function(r){Object.keys(r.p).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});});ids.sort();
+  var lim=hRng?Date.now()-hRng*3600000:0,rec=hist.filter(function(r){return r.t>=lim;});
+  if(rec.length<2){hFull=null;$('h-svg').innerHTML='<div class="mu">Grafik muncul setelah minimal 2 titik (2 menit halaman terbuka).</div>';return;}
+  histInit();
+  var nf={a:rec[0].t,b:rec[rec.length-1].t};
+  // bila sedang melihat ujung kanan, ikut bergeser saat data baru masuk
+  if(hZ&&hFull&&Math.abs(hZ.b-hFull.b)<1000){var sp=hZ.b-hZ.a;hZ={a:nf.b-sp,b:nf.b};}
+  hFull=nf;hPts=rec;
+  if(hZ&&(hZ.a<nf.a||hZ.b>nf.b))hZ=null;
+  histRender();
+}
+function histRender(){
+  if(!hFull||!$('h-plot'))return;
+  var w=histWin(),t0=w.a,t1=w.b,span=Math.max(1,t1-t0),pad=span*0.02;
+  var rec=hPts.filter(function(r){return r.t>=t0-span*0.05-120000&&r.t<=t1+span*0.05+120000;});
+  var ids=[];hPts.forEach(function(r){Object.keys(r.p).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});});ids.sort();
   var idx=hMet==='a'?0:(hMet==='soc'?1:2),unit=hMet==='a'?'A':(hMet==='soc'?'%':'V');
   var mn=1e9,mx=-1e9;
-  rec.forEach(function(r){ids.forEach(function(id){var x=r.p[id];if(x){var y=x[idx];if(y<mn)mn=y;if(y>mx)mx=y;}});});
+  rec.forEach(function(r){if(r.t<t0||r.t>t1)return;ids.forEach(function(id){var x=r.p[id];if(x){var y=x[idx];if(y<mn)mn=y;if(y>mx)mx=y;}});});
+  if(mn>mx){mn=0;mx=1;}
   if(hMet==='a'){mn=Math.min(mn,0);mx=Math.max(mx,0);}
   if(mx-mn<(hMet==='v'?0.4:4)){var c=(mx+mn)/2,hw=hMet==='v'?0.2:2;mn=c-hw;mx=c+hw;}
-  var W=640,H=150,PL=38,PR=10,PT=10,PB=24,t0=rec[0].t,t1=rec[rec.length-1].t,span=Math.max(1,t1-t0);
+  HW=Math.round(Math.max(320,Math.min(640,$('h-svg').clientWidth-16)));$('h-plot').setAttribute('viewBox','0 0 '+HW+' '+HH);
+  var W=HW,H=HH,PL=HPL,PR=HPR,PT=HPT,PB=HPB;
   function X(t){return PL+(t-t0)/span*(W-PL-PR);}function Y(y){return PT+(mx-y)/(mx-mn)*(H-PT-PB);}
-  var s='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block">';
-  for(var ti=0;ti<5;ti++){var tt=t0+span*ti/4,tx=X(tt);
+  var s='<defs><clipPath id="hclip"><rect x="'+PL+'" y="0" width="'+(W-PL-PR)+'" height="'+H+'"/></clipPath></defs>';
+  var multiDay=new Date(t0).getDate()!==new Date(t1).getDate();
+  var nT=W<480?3:5,prevDay=-1;   // layar HP: 3 label jam agar tidak bertumpuk
+  for(var ti=0;ti<nT;ti++){var tt=t0+span*ti/(nT-1),tx=X(tt),lab=new Date(tt),day=lab.getDate();
+    var dTxt=(multiDay&&day!==prevDay)?(day+'/'+(lab.getMonth()+1)+' '):'';prevDay=day;
     s+='<line x1="'+tx.toFixed(1)+'" y1="'+PT+'" x2="'+tx.toFixed(1)+'" y2="'+(H-PB)+'" stroke="#1e293b"/>';
-    var lab=new Date(tt);s+='<text x="'+tx.toFixed(1)+'" y="'+(H-6)+'" fill="#94a3b8" font-size="10" text-anchor="'+(ti===0?'start':(ti===4?'end':'middle'))+'">'+(hRng>24||hRng===0&&span>86400000?(lab.getDate()+'/'+(lab.getMonth()+1)+' '):'')+hm(lab)+'</text>';}
+    s+='<text x="'+tx.toFixed(1)+'" y="'+(H-6)+'" fill="#94a3b8" font-size="10" text-anchor="'+(ti===0?'start':(ti===nT-1?'end':'middle'))+'">'+dTxt+hm(lab)+'</text>';}
   if(hMet==='a'&&mn<0&&mx>0)s+='<line x1="'+PL+'" y1="'+Y(0).toFixed(1)+'" x2="'+(W-PR)+'" y2="'+Y(0).toFixed(1)+'" stroke="#334155" stroke-dasharray="3,3"/>';
   var dg=hMet==='v'?2:0;
-  s+='<text x="2" y="'+(PT+8)+'" fill="#94a3b8" font-size="10">'+mx.toFixed(dg)+unit+'</text><text x="2" y="'+(H-PB)+'" fill="#94a3b8" font-size="10">'+mn.toFixed(dg)+unit+'</text>';
+  s+='<text x="2" y="'+(PT+8)+'" fill="#94a3b8" font-size="10">'+mx.toFixed(dg)+unit+'</text><text x="2" y="'+(H-PB)+'" fill="#94a3b8" font-size="10">'+mn.toFixed(dg)+unit+'</text><g clip-path="url(#hclip)">';
   ids.forEach(function(id,k){var pts='',seg=[],prevT=0;
     rec.forEach(function(r){var x=r.p[id];
       if(!x||(prevT&&r.t-prevT>180000)){if(pts){seg.push(pts);pts='';}}
       if(x)pts+=(pts?' ':'')+X(r.t).toFixed(1)+','+Y(x[idx]).toFixed(1);prevT=r.t;});
     if(pts)seg.push(pts);
     seg.forEach(function(q){s+='<polyline fill="none" stroke="'+COLS[k%COLS.length]+'" stroke-width="1.8" points="'+q+'"/>';});});
-  s+='</svg><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:11px">';
-  ids.forEach(function(id,k){var q=packsRaw[id],nm=q&&q.slot?(q.br||'Huawei')+' '+q.slot+' ('+id+')':id;
-    s+='<span style="color:'+COLS[k%COLS.length]+'">&#9632; '+esc(nm)+'</span>';});
-  sv.innerHTML=s+'</div><div class="nt">Garis terputus = halaman tertutup / gateway tidak mengirim data.</div>';
+  $('h-plot').innerHTML=s+'</g>';
+  var lg='';ids.forEach(function(id,k){var q=packsRaw[id],nm=q&&q.slot?(q.br||'Huawei')+' '+q.slot+' ('+id+')':id;
+    lg+='<span style="color:'+COLS[k%COLS.length]+'">&#9632; '+esc(nm)+'</span>';});
+  $('h-leg').innerHTML=lg;
+  $('h-win').textContent=hZ?('Zoom: '+hm(new Date(t0))+' \u2013 '+hm(new Date(t1))):'';
 }
 function histCsv(){
   var ids=[];hist.forEach(function(r){Object.keys(r.p).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});});ids.sort();
@@ -549,8 +603,8 @@ function histCsv(){
 }
 function dl(text,name,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}
 function segInit(id,cb){var b=$(id).querySelectorAll('button');for(var i=0;i<b.length;i++)b[i].onclick=function(){for(var k=0;k<b.length;k++)b[k].classList.remove('on');this.classList.add('on');cb(this);};}
-segInit('h-met',function(e){hMet=e.getAttribute('data-m');histDraw();});
-segInit('h-rng',function(e){hRng=+e.getAttribute('data-r');histDraw();});
+segInit('h-met',function(e){hMet=e.getAttribute('data-m');histRender();});
+segInit('h-rng',function(e){hRng=+e.getAttribute('data-r');hZ=null;histDraw();});
 
 // ================= Rekam komunikasi (IndexedDB) =================
 var db=null,recBuf=[],recTot=0,recMsgN=0,recLastMs=0,recTimer=null;
@@ -607,6 +661,7 @@ function openRecModal(){recUpd();if(recTimer)clearInterval(recTimer);recTimer=se
 function closeRecModal(){if(recTimer)clearInterval(recTimer);recTimer=null;$('rec-modal').classList.remove('open');}
 
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeMod();closeCfg();closeRecModal();}});
+window.addEventListener('resize',function(){histRender();});
 loadCfg();histLoad();histPrune();connect();dbOpen(function(){recPrune();});
 setInterval(render,2000);setInterval(recFlush,3000);setInterval(recPrune,300000);setInterval(histDraw,60000);
 histDraw();
