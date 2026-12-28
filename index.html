@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BMS Gateway Deye</title>
 <meta name="description" content="BMS Communicator / BMS Gateway untuk Inverter Hybrid Deye pakai Pylon CAN">
 <meta name="author" content="Teguh Sakura">
-<title>BMS Gateway untuk Deye • Pantau Online</title>
 <meta name="theme-color" content="#0b1220">
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
@@ -124,11 +124,11 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
     <div class="row">
       <div>
         <div class="row" style="justify-content:flex-start;gap:6px">
-          <h1>BMS Gateway</h1>
+          <h1>BMS Gateway Deye</h1>
           <span id="p-inv" class="pill p-warn"><span class="dot"></span>Menunggu</span>
           <span id="p-alm" class="pill p-ok">Proteksi Normal</span>
         </div>
-        <div class="mu" style="margin-top:4px">Huawei ESM &rarr; Deye &bull; Pantau Online &bull; Uptime: <b id="uptime" style="color:var(--tx)">-</b></div>
+        <div class="mu" style="margin-top:4px">Pantau Online &bull; Uptime: <b id="uptime" style="color:var(--tx)">-</b></div>
       </div>
       <div class="row" style="flex:1 1 100%">
         <span id="p-mq" class="pill" style="background:var(--box);border-color:var(--bd);color:var(--mu)">MQTT: menyambung...</span>
@@ -190,7 +190,7 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
         <button data-m="a" class="on">Arus</button><button data-m="soc">SoC</button><button data-m="v">Tegangan</button>
       </div>
       <div class="seg" id="h-rng" style="margin-left:auto">
-        <button data-r="1">1 jam</button><button data-r="6" class="on">6 jam</button><button data-r="24">24 jam</button><button data-r="0">Semua</button>
+        <button data-r="1">1 jam</button><button data-r="6" class="on">6 jam</button><button data-r="12">12 jam</button><button data-r="24">24 jam</button>
       </div>
     </div>
     <div id="h-svg" class="box" style="padding:8px;overflow:hidden"><div class="mu">Mengumpulkan riwayat (1 titik per menit)...</div></div>
@@ -201,7 +201,7 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
     <div id="fw-foot">Gateway -</div>
   </div>
 
-  <footer>&copy; 2026 Teguh Sakura &bull; BMS Gateway Huawei &rarr; Deye &bull; <span id="upd">belum ada data</span></footer>
+  <footer>&copy; 2026 Teguh Sakura &bull; <a href="mailto:teguh.sakura@yahoo.com" style="color:var(--mu)">teguh.sakura@yahoo.com</a> &bull; <span id="upd">belum ada data</span></footer>
 </div>
 
 <div id="cmod" class="modal" onclick="if(event.target===this)closeMod()">
@@ -234,10 +234,10 @@ pre.log{background:#0b1220;border:1px solid var(--bd);border-radius:10px;padding
       <h3>Riwayat di browser</h3>
       <label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="c-hshow"> Tampilkan Riwayat Baterai</label>
       <div class="slbl">Riwayat baterai (grafik) disimpan selama</div>
-      <select id="c-hkeep" class="sinput"><option value="1">1 hari</option><option value="3">3 hari</option><option value="7">7 hari</option><option value="0">Jangan simpan</option></select>
+      <select id="c-hkeep" class="sinput"><option value="6">6 jam</option><option value="12">12 jam</option><option value="24">24 jam</option><option value="0">Jangan simpan</option></select>
       <div class="slbl">Rekaman komunikasi disimpan selama</div>
-      <select id="c-rkeep" class="sinput"><option value="1">1 jam</option><option value="6">6 jam</option><option value="24">24 jam</option><option value="72">3 hari</option><option value="0">Jangan simpan</option></select>
-      <div class="nt">Data hanya terkumpul selama halaman ini terbuka. Tiap HP/laptop menyimpan riwayatnya sendiri.</div>
+      <select id="c-rkeep" class="sinput"><option value="1">1 jam</option><option value="6">6 jam</option><option value="12">12 jam</option><option value="24">24 jam</option><option value="0">Jangan simpan</option></select>
+      <div class="nt">Maksimal 24 jam. Data hanya terkumpul selama halaman ini terbuka, tiap HP/laptop menyimpan sendiri. Perkiraan ruang: grafik 24 jam &plusmn;0.3 MB, rekaman komunikasi &plusmn;1 MB per jam.</div>
       <div id="c-use" class="nt"></div>
     </div>
     <button class="btn b-ok" style="width:100%;justify-content:center;margin-top:10px" onclick="saveCfg()">Simpan</button>
@@ -277,14 +277,16 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp
 function fmtUp(s){var dd=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sc=s%60;return dd>0?(dd+' hari '+h+' jam'):h>0?(h+' jam '+m+' mnt'):(m>0?(m+' mnt '+sc+' dtk'):(sc+' dtk'));}
 function deltaCol(d){return d<20?'#4ade80':(d<100?'#fbbf24':'#f87171');}
 function hm(d){return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
-function pkName(p){return 'Huawei '+(p.i+1);}
+function sigQ(r){return r>=-55?['Sangat baik','#4ade80']:r>=-67?['Baik','#4ade80']:r>=-75?['Cukup','#fbbf24']:['Lemah','#f87171'];}
+function pkName(p){return (p.br||'Huawei')+' '+(p.i+1);}
 
 // ================= Pengaturan =================
 function loadCfg(){
   var q=new URLSearchParams(location.search);
   cfg.top=(q.get('t')||ls('dbc_top',DEF_TOP)).trim().replace(/\/+$/,'');
   cfg.host=ls('dbc_host',DEF_HOST);cfg.port=ls('dbc_port',DEF_PORT);
-  cfg.hshow=ls('dbc_hshow','1')==='1';cfg.hkeep=+ls('dbc_hkeep','3');cfg.rkeep=+ls('dbc_rkeep','24');
+  cfg.hshow=ls('dbc_hshow','1')==='1';cfg.hkeep=+ls('dbc_hkeeph','24');cfg.rkeep=+ls('dbc_rkeep','6');
+  if([0,6,12,24].indexOf(cfg.hkeep)<0)cfg.hkeep=24;if([0,1,6,12,24].indexOf(cfg.rkeep)<0)cfg.rkeep=24;   // maks 24 jam
   $('hist-card').classList.toggle('hidden',!cfg.hshow);
 }
 function openCfg(){
@@ -298,7 +300,7 @@ function closeCfg(){$('cfg-modal').classList.remove('open');}
 function saveCfg(){
   var oldTop=cfg.top;
   lsSet('dbc_top',$('c-top').value.trim()||DEF_TOP);lsSet('dbc_host',$('c-host').value.trim()||DEF_HOST);lsSet('dbc_port',$('c-port').value.trim()||DEF_PORT);
-  lsSet('dbc_hshow',$('c-hshow').checked?'1':'0');lsSet('dbc_hkeep',$('c-hkeep').value);lsSet('dbc_rkeep',$('c-rkeep').value);
+  lsSet('dbc_hshow',$('c-hshow').checked?'1':'0');lsSet('dbc_hkeeph',$('c-hkeep').value);lsSet('dbc_rkeep',$('c-rkeep').value);
   if(location.search)history.replaceState(null,'',location.pathname);
   loadCfg();histPrune();recPrune();
   if(cfg.top!==oldTop){bank=null;sys=null;packsRaw={};devStatus='';lastBankMs=0;histLoad();}
@@ -339,7 +341,7 @@ function toView(){
     var on=(now-q._ms)<60000;
     var cond=(q.tv&&(q.tmax>=55||q.tmin<=0))?'ALARM Suhu':(q.a>0.5?'Mengisi':(q.a<-0.5?'Memakai':'Standby'));
     if(prot)cond='Proteksi BMS';
-    ps.push({i:(q.slot||k+1)-1,id:+id,on:on,v:q.v,a:q.a,w:Math.round(q.v*q.a),soc:Math.round(q.soc),soh:q.soh,ah:q.ah,
+    ps.push({i:(q.slot||k+1)-1,br:q.br||'Huawei',id:+id,on:on,v:q.v,a:q.a,w:Math.round(q.v*q.a),soc:Math.round(q.soc),soh:q.soh,ah:q.ah,
       cyc:q.cyc,dah:q.dah,bal:q.bal||0,bo:q.bo!==false,bv:q.vbus,cells:cells,tc:q.tc||[],cv:n>0,cmn:mn,cmx:mx,cmnI:mnI,cmxI:mxI,
       cav:n?Math.round(sum/n):0,dm:n?mx-mn:0,cs:sum,so:q.sumOk!==false,fx:fx,pcl:q.pcl,pcw:q.pcw,pdl:q.pdl,pdw:q.pdw,
       pcd:q.pcd||50,pdd:q.pdd||100,t:q.tv===false?'-':q.tmax,cond:cond,ago:Math.round((now-q._ms)/1000)});
@@ -361,7 +363,8 @@ function render(){
   $('b-old').classList.toggle('hidden',!old);
   if(old)$('b-old').textContent='Data terakhir '+age+' detik lalu. Internet gateway mungkin putus.';
   if(sys){$('uptime').textContent=fmtUp(sys.up||0);
-    $('fw-foot').innerHTML='Gateway '+(sys.fw?(/^\d/.test(sys.fw)?'Versi '+esc(sys.fw):esc(sys.fw)):'-')+' &bull; WiFi '+(sys.rssi||'-')+' dBm';}
+    var q=sigQ(sys.rssi);
+    $('fw-foot').innerHTML='Gateway '+(sys.fw?(/^\d/.test(sys.fw)?'Versi '+esc(sys.fw):esc(sys.fw)):'-')+' &bull; WiFi '+(sys.rssi?'<b style="color:'+q[1]+'">'+sys.rssi+' dBm ('+q[0]+')</b>':'-');}
 
   var ip=$('p-inv'),ap=$('p-alm');
   if(!bank||bank.valid===false||lic){
@@ -494,7 +497,7 @@ function histSave(){
 }
 function histPrune(){
   if(!cfg.hkeep){hist=[];try{localStorage.removeItem(histKey());}catch(e){}return;}
-  var lim=Date.now()-cfg.hkeep*86400000,i=0;while(i<hist.length&&hist[i].t<lim)i++;
+  var lim=Date.now()-cfg.hkeep*3600000,i=0;while(i<hist.length&&hist[i].t<lim)i++;
   if(i){hist.splice(0,i);histSave();}
 }
 function histSample(){
@@ -508,7 +511,7 @@ function histSample(){
 function histDraw(){
   if(!cfg.hshow)return;
   var sv=$('h-svg'),lim=hRng?Date.now()-hRng*3600000:0,rec=hist.filter(function(r){return r.t>=lim;});
-  $('h-sub').textContent='Disimpan di browser ini ('+hist.length+' titik, maks '+cfg.hkeep+' hari), hanya saat halaman terbuka';
+  $('h-sub').textContent='Disimpan di browser ini ('+hist.length+' titik, maks '+cfg.hkeep+' jam), hanya saat halaman terbuka';
   if(rec.length<2){sv.innerHTML='<div class="mu">Grafik muncul setelah minimal 2 titik (2 menit halaman terbuka).</div>';return;}
   var ids=[];rec.forEach(function(r){Object.keys(r.p).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id);});});ids.sort();
   var idx=hMet==='a'?0:(hMet==='soc'?1:2),unit=hMet==='a'?'A':(hMet==='soc'?'%':'V');
@@ -532,7 +535,7 @@ function histDraw(){
     if(pts)seg.push(pts);
     seg.forEach(function(q){s+='<polyline fill="none" stroke="'+COLS[k%COLS.length]+'" stroke-width="1.8" points="'+q+'"/>';});});
   s+='</svg><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:11px">';
-  ids.forEach(function(id,k){var q=packsRaw[id],nm=q&&q.slot?'Huawei '+q.slot+' ('+id+')':id;
+  ids.forEach(function(id,k){var q=packsRaw[id],nm=q&&q.slot?(q.br||'Huawei')+' '+q.slot+' ('+id+')':id;
     s+='<span style="color:'+COLS[k%COLS.length]+'">&#9632; '+esc(nm)+'</span>';});
   sv.innerHTML=s+'</div><div class="nt">Garis terputus = halaman tertutup / gateway tidak mengirim data.</div>';
 }
@@ -583,7 +586,7 @@ function fmtT(ms){var d=new Date(ms);return hm(d)+':'+('0'+d.getSeconds()).slice
 function recUpd(){
   recFlush();
   $('r-top').textContent=cfg.top;
-  $('r-keep').textContent={0:'mati',1:'1 jam',6:'6 jam',24:'24 jam',72:'3 hari'}[cfg.rkeep]||(cfg.rkeep+' jam');
+  $('r-keep').textContent=cfg.rkeep?cfg.rkeep+' jam':'mati';
   var ago=recLastMs?Math.round((Date.now()-recLastMs)/1000):-1;
   if(!cfg.rkeep)$('r-st').innerHTML='<span class="cw">Rekaman di browser dimatikan (ubah di Pengaturan).</span>';
   else if(ago>=0&&ago<30)$('r-st').innerHTML='<span class="cb"><b>&#9679; MENERIMA REKAMAN</b></span> &bull; '+recMsgN+' baris sejak halaman dibuka';
